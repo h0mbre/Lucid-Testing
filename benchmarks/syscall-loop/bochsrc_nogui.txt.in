@@ -1,0 +1,11 @@
+romimage: file="@LUCID_ROOT@/bins/BIOS-bochs-latest"
+vgaromimage: file="@LUCID_ROOT@/bins/VGABIOS-lgpl-latest"
+pci: enabled=1, chipset=i440fx
+boot: cdrom
+ata0-master: type=cdrom, path="@ASSET_DIR@/lucid-syscall-benchmark.iso", status=inserted
+log: @ASSET_DIR@/bochs-fuzz.log
+clock: sync=realtime, time0=local
+cpu: model=corei7_skylake_x
+cpu: count=1, ips=750000000, reset_on_triple_fault=1, ignore_bad_msrs=1
+cpu: cpuid_limit_winnt=0
+memory: guest=64, host=64

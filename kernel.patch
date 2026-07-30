@@ -1,0 +1,260 @@
+diff --git a/arch/x86/entry/syscalls/syscall_64.tbl b/arch/x86/entry/syscalls/syscall_64.tbl
+index 7093ee21c0d1..9fa2a43dc86c 100644
+--- a/arch/x86/entry/syscalls/syscall_64.tbl
++++ b/arch/x86/entry/syscalls/syscall_64.tbl
+@@ -386,6 +386,7 @@
+ 460	common	lsm_set_self_attr	sys_lsm_set_self_attr
+ 461	common	lsm_list_modules	sys_lsm_list_modules
+ 462 	common  mseal			sys_mseal
++470	common	lucid_regression	sys_lucid_regression
+ 
+ #
+ # Due to a historical design error, certain syscalls are numbered differently
+diff --git a/include/linux/syscalls.h b/include/linux/syscalls.h
+index 5758104921e6..1405688a773c 100644
+--- a/include/linux/syscalls.h
++++ b/include/linux/syscalls.h
+@@ -1187,12 +1187,14 @@ asmlinkage long sys_ipc(unsigned int call, int first, unsigned long second,
+ /* obsolete */
+ asmlinkage long sys_mmap_pgoff(unsigned long addr, unsigned long len,
+ 			unsigned long prot, unsigned long flags,
+ 			unsigned long fd, unsigned long pgoff);
+ asmlinkage long sys_old_mmap(struct mmap_arg_struct __user *arg);
+ 
++asmlinkage long sys_lucid_regression(const void __user *data, size_t data_len);
++
+ 
+ /*
+  * Not a real system call, but a placeholder for syscalls which are
+  * not implemented -- see kernel/sys_ni.c
+  */
+ asmlinkage long sys_ni_syscall(void);
+diff --git a/kernel/Makefile b/kernel/Makefile
+index 87866b037f78..b6cdd5e24747 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -10,6 +10,7 @@ obj-y     = fork.o exec_domain.o panic.o \
+ 	    extable.o params.o \
+ 	    kthread.o sys_ni.o nsproxy.o \
+ 	    notifier.o ksysfs.o cred.o reboot.o \
++	    lucid_regression.o \
+ 	    async.o range.o smpboot.o ucount.o regset.o ksyms_common.o
+ 
+ obj-$(CONFIG_USERMODE_DRIVER) += usermode_driver.o
+diff --git a/kernel/lucid_regression.c b/kernel/lucid_regression.c
+new file mode 100644
+index 000000000000..62c72f26481e
+--- /dev/null
++++ b/kernel/lucid_regression.c
+@@ -0,0 +1,211 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Minimal deterministic regression target for the Lucid full-system fuzzer.
++ */
++
++#include <linux/compiler.h>
++#include <linux/errno.h>
++#include <linux/kernel.h>
++#include <linux/string.h>
++#include <linux/syscalls.h>
++#include <linux/types.h>
++#include <linux/uaccess.h>
++
++#define LUCID_INPUT_SIZE 96
++
++struct lucid_fuzz_input {
++	u8 signature[16];
++	u64 input_len;
++	u8 input[LUCID_INPUT_SIZE];
++};
++
++/*
++ * Lucid searches all emulated memory for a unique 128-bit signature, then
++ * expects the input length and bytes at offsets 0x10 and 0x18.  Construct the
++ * signature at runtime so its literal bytes do not also survive elsewhere in
++ * the loaded kernel image and create a false collision.
++ */
++static struct lucid_fuzz_input fuzz_input;
++
++static bool initialized;
++
++static noinline u32 load_u32(const u8 *p)
++{
++	u32 value;
++
++	memcpy(&value, p, sizeof(value));
++	return value;
++}
++
++static noinline u64 load_u64(const u8 *p)
++{
++	u64 value;
++
++	memcpy(&value, p, sizeof(value));
++	return value;
++}
++
++typedef void (*lucid_indirect_fn)(const u8 *input);
++
++static noinline void lucid_indirect_stage_1(const u8 *input);
++static noinline void lucid_indirect_stage_2(const u8 *input);
++static noinline void lucid_indirect_stage_3(const u8 *input);
++static noinline void lucid_indirect_stage_4(const u8 *input);
++static noinline void lucid_indirect_stage_5(const u8 *input);
++static noinline void lucid_indirect_stage_6(const u8 *input);
++static noinline void lucid_indirect_stage_7(const u8 *input);
++static noinline void lucid_indirect_stage_8(const u8 *input);
++
++static lucid_indirect_fn const lucid_indirect_success[] = {
++	lucid_indirect_stage_1,
++	lucid_indirect_stage_2,
++	lucid_indirect_stage_3,
++	lucid_indirect_stage_4,
++	lucid_indirect_stage_5,
++	lucid_indirect_stage_6,
++	lucid_indirect_stage_7,
++	lucid_indirect_stage_8,
++};
++
++static noinline void lucid_indirect_failure(const u8 *input)
++{
++	/*
++	 * Keep the common failure destination as real code while ensuring that it
++	 * returns without creating any conditional-branch coverage.
++	 */
++	barrier_data(input);
++}
++
++static noinline __noclone void
++lucid_indirect_call(const u8 *input, unsigned int stage)
++{
++	lucid_indirect_fn targets[2] = {
++		READ_ONCE(lucid_indirect_success[stage]),
++		lucid_indirect_failure,
++	};
++	lucid_indirect_fn target;
++
++	/*
++	 * The seed contains odd bytes here and therefore selects the common
++	 * failure destination. Clearing the low bit selects a unique success
++	 * destination for each stage. The array lookup is deliberately
++	 * branchless: only indirect CALL destination coverage can distinguish
++	 * progress through this chain.
++	 */
++	target = targets[input[16 + stage] & 1];
++	target(input);
++
++	/* Prevent GCC from turning the indirect CALL above into a tail JMP. */
++	barrier();
++}
++
++static noinline void lucid_indirect_stage_1(const u8 *input)
++{
++	lucid_indirect_call(input, 1);
++}
++
++static noinline void lucid_indirect_stage_2(const u8 *input)
++{
++	lucid_indirect_call(input, 2);
++}
++
++static noinline void lucid_indirect_stage_3(const u8 *input)
++{
++	lucid_indirect_call(input, 3);
++}
++
++static noinline void lucid_indirect_stage_4(const u8 *input)
++{
++	lucid_indirect_call(input, 4);
++}
++
++static noinline void lucid_indirect_stage_5(const u8 *input)
++{
++	lucid_indirect_call(input, 5);
++}
++
++static noinline void lucid_indirect_stage_6(const u8 *input)
++{
++	lucid_indirect_call(input, 6);
++}
++
++static noinline void lucid_indirect_stage_7(const u8 *input)
++{
++	lucid_indirect_call(input, 7);
++}
++
++static noinline void lucid_indirect_stage_8(const u8 *input)
++{
++	barrier_data(input);
++
++	/* Patched Bochs reports this instruction to Lucid as a crash. */
++	asm volatile("xchgw %%sp, %%sp" ::: "memory");
++
++	/*
++	 * Ordinary QEMU treats the instruction above as a NOP, so this message
++	 * proves that the known-good input reached the crash point. Patched Bochs
++	 * reports the crash first and never needs to execute this printk.
++	 */
++	pr_emerg("LUCID_REGRESSION_CRASH: all roadblocks passed\n");
++}
++
++static noinline void lucid_target(const u8 *input, u64 input_len)
++{
++	if (input_len < LUCID_INPUT_SIZE)
++		return;
++
++	if (load_u32(input + 0) != 0xdeadbeefU)
++		return;
++	if (load_u32(input + 4) != 0x13371337U)
++		return;
++	if (load_u64(input + 8) != 0xdeadbeefdeadbeefULL)
++		return;
++	if (load_u64(input + 24) != 0x0123456789abcdefULL)
++		return;
++	if (load_u64(input + 40) != 0x0badf00dcafebabeULL)
++		return;
++	if (load_u64(input + 56) != 0xfeedface8badf00dULL)
++		return;
++	if (load_u64(input + 72) != 0xc001d00dc0decafeULL)
++		return;
++	if (load_u64(input + 88) != 0x8a7b6c5d4e3f2011ULL)
++		return;
++
++	/* Begin the eight indirect CALL destination roadblocks. */
++	lucid_indirect_call(input, 0);
++}
++
++SYSCALL_DEFINE2(lucid_regression, const void __user *, data, size_t, data_len)
++{
++	/*
++	 * The launcher invokes this syscall once.  Everything below this block is
++	 * replayed by Lucid; initialization and the initial user copy are not.
++	 */
++	if (!initialized) {
++		u64 signature[2];
++
++		if (data_len > LUCID_INPUT_SIZE)
++			data_len = LUCID_INPUT_SIZE;
++		if (copy_from_user(fuzz_input.input, data, data_len))
++			return -EFAULT;
++
++		signature[0] = 0x45522d444943552cULL ^ data_len;
++		signature[1] = 0x31302d5353455227ULL ^ data_len;
++		memcpy(fuzz_input.signature, signature,
++		       sizeof(fuzz_input.signature));
++		fuzz_input.input_len = data_len;
++		WRITE_ONCE(initialized, true);
++		pr_info("LUCID_REGRESSION_READY: input_size=%u\n",
++			LUCID_INPUT_SIZE);
++	}
++
++	/* The one and only on-disk snapshot point. */
++	asm volatile("xchgw %%dx, %%dx" ::: "memory");
++
++	lucid_target(fuzz_input.input, fuzz_input.input_len);
++
++	/* Every non-crashing path converges on this one reset chokepoint. */
++	asm volatile("xchgw %%bx, %%bx" ::: "memory");
++
++	return 0;
++}

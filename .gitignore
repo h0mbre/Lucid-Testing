@@ -1,0 +1,9 @@
+# Local editor and operating-system files
+*~
+*.swp
+.DS_Store
+
+# Rebuild and runtime output, if directed into the repository
+*-build/
+*-results.*/
+lucid_snapshot/

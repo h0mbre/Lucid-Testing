@@ -1,0 +1,4 @@
+Lucid syscall-loop benchmark seed. The guest passes a fixed 16 KiB buffer to
+/dev/null, so these bytes are intentionally opaque and have no semantic meaning.
+The toy mutator may alter, delete, duplicate, and extend them while each guest
+iteration continues to execute the same userspace-to-kernel-to-userspace path.
