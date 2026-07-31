@@ -39,7 +39,8 @@ for file in \
 	"${LUCID_ROOT}/bins/VGABIOS-lgpl-latest" \
 	"${ARTIFACTS}/lucid-ijon.iso" \
 	"${ARTIFACTS}/SHA256SUMS" \
-	"${ARTIFACTS}/snapshot/config" \
+	"${ARTIFACTS}/snapshot.tar.gz" \
+	"${HERE}/../utils/snapshot_archiver.py" \
 	"${HERE}/seeds/initial_seed"; do
 	[[ -e "${file}" ]] || {
 		echo "missing required IJON regression asset: ${file}" >&2
@@ -49,21 +50,21 @@ done
 
 (cd "${ARTIFACTS}" && sha256sum --check --quiet SHA256SUMS)
 
-mkdir -p "${RUNTIME}" "${RUNTIME_SNAPSHOT}"
+mkdir -p "${RUNTIME}"
+"${HERE}/../utils/snapshot_archiver.py" unpack \
+	"${ARTIFACTS}/snapshot.tar.gz" "${RUNTIME_SNAPSHOT}"
 sed -e "s|@LUCID_ROOT@|${LUCID_ROOT}|g" \
 	-e "s|@ASSET_DIR@|${ARTIFACTS}|g" \
 	"${HERE}/bochsrc_nogui.txt.in" > "${RUNTIME}/bochsrc.txt"
 
 # Make the saved Bochs configuration independent of either repository's path.
-for file in "${ARTIFACTS}"/snapshot/*; do
-	[[ ${file##*/} == config ]] || ln -s "${file}" "${RUNTIME_SNAPSHOT}/"
-done
 sed \
 	-e "s|^romimage:.*|romimage: file=\"${LUCID_ROOT}/bins/BIOS-bochs-latest\", address=0x00000000, options=none, flash_data=none|" \
 	-e "s|^vgaromimage:.*|vgaromimage: file=\"${LUCID_ROOT}/bins/VGABIOS-lgpl-latest\"|" \
 	-e "s|^ata0-master:.*|ata0-master: type=cdrom, path=\"${ARTIFACTS}/lucid-ijon.iso\", status=inserted, model=\"Generic 1234\", biosdetect=auto|" \
 	-e "s|^log:.*|log: ${RUNTIME}/bochs-fuzz.log|" \
-	"${ARTIFACTS}/snapshot/config" > "${RUNTIME_SNAPSHOT}/config"
+	"${RUNTIME_SNAPSHOT}/config" > "${RUNTIME}/snapshot.config"
+mv "${RUNTIME}/snapshot.config" "${RUNTIME_SNAPSHOT}/config"
 
 cd "${LUCID_ROOT}"
 setsid "${LUCID_ROOT}/bins/lucid-fuzz" \
@@ -107,11 +108,11 @@ stop_lucid
 LUCID_PID=
 
 grep -F "Saved crash input" "${LOG}" >/dev/null
-grep -F "discovered IJON feedback: SET, MAX, INC, STATE, EVENT" "${LOG}" >/dev/null
-grep -F "discovered IJON feedback: SET" "${LOG}" >/dev/null
-grep -F "discovered IJON feedback: MAX" "${LOG}" >/dev/null
-grep -F "discovered IJON feedback: INC" "${LOG}" >/dev/null
-grep -F "discovered IJON feedback: STATE" "${LOG}" >/dev/null
+grep -F "IJON discovered SET, MAX, INC, STATE, EVENT feedback" "${LOG}" >/dev/null
+grep -F "IJON discovered SET feedback" "${LOG}" >/dev/null
+grep -F "IJON discovered MAX feedback" "${LOG}" >/dev/null
+grep -F "IJON discovered INC feedback" "${LOG}" >/dev/null
+grep -F "IJON discovered STATE feedback" "${LOG}" >/dev/null
 [[ $(stat -c %s "${crash}") -eq 96 ]]
 
 # Verify both the exact solution and the ordered IJON-only progression that
@@ -133,12 +134,11 @@ if any(data[offset] != value for offset, value in expected.items()):
     raise SystemExit("crash input does not contain every expected roadblock value")
 
 log = pathlib.Path(sys.argv[2]).read_text()
-discoveries = re.findall(r"discovered IJON feedback: (SET|MAX|INC|STATE|EVENT)\b", log)
+discoveries = re.findall(r"IJON discovered (SET|MAX|INC|STATE|EVENT) feedback", log)
 
 # The dry-run seed initializes every primitive at its zero/dummy state.  The
 # useful non-crashing inputs must then advance one primitive at a time in
-# prefix order.  EVENT is reached by the crashing input, whose handler does
-# not separately report IJON feedback.
+# prefix order.  EVENT is reached by the crashing input.
 position = 0
 for expected_kind in ("SET", "MAX", "INC", "STATE"):
     try:
@@ -154,4 +154,4 @@ echo "PASS: IJON retained all five prefixes and Lucid reached the crash."
 echo "Crash input: ${crash}"
 echo "Lucid log: ${LOG}"
 echo
-grep -E 'discovered IJON feedback|Redqueen increased edge count|Saved crash input' "${LOG}"
+grep -E 'IJON discovered|Redqueen increased edge count|Saved crash input' "${LOG}"

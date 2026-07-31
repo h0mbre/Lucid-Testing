@@ -37,6 +37,15 @@ BUILD_ROOT=/tmp/lucid-ijon-rebuild ./qemu-test.sh
 ```
 
 The build reuses the repository's minimal `../kernel.config`. To replace the
-snapshot, set `DISPLAY`, remove `/tmp/lucid_snapshot`, run
-`create-snapshot.sh`, then copy the generated snapshot and ISO into
-`artifacts/` and regenerate `artifacts/SHA256SUMS`.
+snapshot, set `DISPLAY`, remove `/tmp/lucid_snapshot` and
+`/tmp/lucid_snapshot.tar.gz`, run `create-snapshot.sh`, then copy
+`/tmp/lucid_snapshot.tar.gz` to `artifacts/snapshot.tar.gz`, copy the generated
+ISO into `artifacts/`, and regenerate the manifest:
+
+```sh
+(cd artifacts && sha256sum lucid-ijon.iso snapshot.tar.gz > SHA256SUMS)
+```
+
+`run-regression.sh` validates and unpacks the archive into its temporary
+runtime directory and rewrites the saved configuration paths before starting
+Lucid.

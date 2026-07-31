@@ -9,6 +9,7 @@ LUCID_ROOT=$(cd -- "${LUCID_ROOT}" 2>/dev/null && pwd) || {
 }
 BUILD_ROOT=${BUILD_ROOT:-/tmp/lucid-ijon-build}
 SNAPSHOT_DIR=/tmp/lucid_snapshot
+SNAPSHOT_ARCHIVE=/tmp/lucid_snapshot.tar.gz
 GUI_CONFIG="${BUILD_ROOT}/bochsrc_gui.txt"
 
 [[ -n "${DISPLAY:-}" ]] || {
@@ -27,6 +28,10 @@ GUI_CONFIG="${BUILD_ROOT}/bochsrc_gui.txt"
 	echo "${SNAPSHOT_DIR} already exists; move or remove it first" >&2
 	exit 1
 }
+[[ ! -e "${SNAPSHOT_ARCHIVE}" ]] || {
+	echo "${SNAPSHOT_ARCHIVE} already exists; move or remove it first" >&2
+	exit 1
+}
 
 sed -e "s|@LUCID_ROOT@|${LUCID_ROOT}|g" \
 	-e "s|@ASSET_DIR@|${BUILD_ROOT}|g" \
@@ -41,4 +46,8 @@ sed -e "s|@LUCID_ROOT@|${LUCID_ROOT}|g" \
 sed -i 's/^display_library: sdl2/# display_library: sdl2/' \
 	"${SNAPSHOT_DIR}/config"
 
-echo "Snapshot created at ${SNAPSHOT_DIR}"
+"${HERE}/../utils/snapshot_archiver.py" pack \
+	"${SNAPSHOT_DIR}" "${SNAPSHOT_ARCHIVE}"
+
+echo "Native snapshot created at ${SNAPSHOT_DIR}"
+echo "Portable snapshot archive created at ${SNAPSHOT_ARCHIVE}"

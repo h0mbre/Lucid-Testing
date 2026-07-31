@@ -1,3 +1,0 @@
-pcicore = {
-  confAddr = 0x80fff800
-}

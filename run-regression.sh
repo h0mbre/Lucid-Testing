@@ -39,7 +39,8 @@ for file in \
 	"${LUCID_ROOT}/bins/VGABIOS-lgpl-latest" \
 	"${ARTIFACTS}/lucid-regression.iso" \
 	"${ARTIFACTS}/SHA256SUMS" \
-	"${ARTIFACTS}/snapshot/config" \
+	"${ARTIFACTS}/snapshot.tar.gz" \
+	"${HERE}/utils/snapshot_archiver.py" \
 	"${HERE}/seeds/initial_seed"; do
 	[[ -e "${file}" ]] || {
 		echo "missing required regression asset: ${file}" >&2
@@ -49,21 +50,21 @@ done
 
 (cd "${ARTIFACTS}" && sha256sum --check --quiet SHA256SUMS)
 
-mkdir -p "${RUNTIME}" "${RUNTIME_SNAPSHOT}"
+mkdir -p "${RUNTIME}"
+"${HERE}/utils/snapshot_archiver.py" unpack \
+	"${ARTIFACTS}/snapshot.tar.gz" "${RUNTIME_SNAPSHOT}"
 sed -e "s|@LUCID_ROOT@|${LUCID_ROOT}|g" \
 	-e "s|@ASSET_DIR@|${ARTIFACTS}|g" \
 	"${HERE}/bochsrc_nogui.txt.in" > "${RUNTIME}/bochsrc.txt"
 
 # Make the saved Bochs configuration independent of either repository's path.
-for file in "${ARTIFACTS}"/snapshot/*; do
-	[[ ${file##*/} == config ]] || ln -s "${file}" "${RUNTIME_SNAPSHOT}/"
-done
 sed \
 	-e "s|^romimage:.*|romimage: file=\"${LUCID_ROOT}/bins/BIOS-bochs-latest\", address=0x00000000, options=none, flash_data=none|" \
 	-e "s|^vgaromimage:.*|vgaromimage: file=\"${LUCID_ROOT}/bins/VGABIOS-lgpl-latest\"|" \
 	-e "s|^ata0-master:.*|ata0-master: type=cdrom, path=\"${ARTIFACTS}/lucid-regression.iso\", status=inserted, model=\"Generic 1234\", biosdetect=auto|" \
 	-e "s|^log:.*|log: ${RUNTIME}/bochs-fuzz.log|" \
-	"${ARTIFACTS}/snapshot/config" > "${RUNTIME_SNAPSHOT}/config"
+	"${RUNTIME_SNAPSHOT}/config" > "${RUNTIME}/snapshot.config"
+mv "${RUNTIME}/snapshot.config" "${RUNTIME_SNAPSHOT}/config"
 
 cd "${LUCID_ROOT}"
 setsid "${LUCID_ROOT}/bins/lucid-fuzz" \

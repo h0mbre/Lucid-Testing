@@ -108,24 +108,26 @@ fully correct inputs. Only the correct case prints `LUCID_REGRESSION_CRASH`,
 after executing the instruction that patched Bochs intercepts.
 
 To make a replacement snapshot, build Lucid's binaries first, ensure an X
-display is available, ensure `/tmp/lucid_snapshot` does not exist, and run:
+display is available, ensure `/tmp/lucid_snapshot` and
+`/tmp/lucid_snapshot.tar.gz` do not exist, and run:
 
 ```sh
 DISPLAY=:0 BUILD_ROOT=/tmp/lucid-regression-rebuild \
   ./create-snapshot.sh
 ```
 
-Copy the replacement ISO to `artifacts/lucid-regression.iso` and the replacement
-snapshot contents to `artifacts/snapshot`. `run-regression.sh` materializes a
-temporary snapshot configuration with absolute paths, so the paths saved by
-GUI Bochs do not need manual normalization.
+Copy the replacement ISO to `artifacts/lucid-regression.iso` and
+`/tmp/lucid_snapshot.tar.gz` to `artifacts/snapshot.tar.gz`. The runner
+validates and unpacks the compressed native Bochs snapshot into its temporary
+runtime directory, then rewrites the saved configuration with the current
+Lucid and artifact paths.
 
 After copying the replacement ISO and snapshot, regenerate the integrity
 manifest:
 
 ```sh
 (cd artifacts && \
-  sha256sum lucid-regression.iso snapshot/* > SHA256SUMS)
+  sha256sum lucid-regression.iso snapshot.tar.gz > SHA256SUMS)
 ```
 
 `run-regression.sh` verifies this manifest before starting Lucid.
@@ -145,11 +147,25 @@ manifest:
 
 The guest rebuild downloads the pinned kernel archive and therefore needs
 network access. Snapshot creation additionally depends on an X display and the
-repository's already-built `gui-bochs`. The checked-in snapshot is an
+repository's already-built `gui-bochs`. The checked-in archive contains an
 x86_64/Bochs state artifact; it is not expected to be portable to a different
-Bochs patch level or configuration. Rebuilding is procedurally reproducible,
+Bochs patch level or machine configuration. The runner makes it portable
+across host paths. Rebuilding is procedurally reproducible,
 but the ISO is not bit-for-bit reproducible because filesystem and bootloader
 metadata contain build timestamps; the exact checked-in artifacts are pinned
 by `artifacts/SHA256SUMS`. The build script fixes the kernel banner's builder
 identity and timestamp so local usernames and hostnames are not embedded in
 the shipped guest.
+
+## Snapshot archive utility
+
+`utils/snapshot_archiver.py` stores a native Bochs snapshot directory as one
+deterministic gzip-compressed tar archive and validates archives before
+extracting them. It can also be used directly:
+
+```sh
+./utils/snapshot_archiver.py pack \
+  /tmp/lucid_snapshot /tmp/lucid_snapshot.tar.gz
+./utils/snapshot_archiver.py unpack \
+  /tmp/lucid_snapshot.tar.gz /tmp/unpacked_lucid_snapshot
+```

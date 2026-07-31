@@ -55,19 +55,21 @@ QEMU treats Lucid's snapshot and reset instructions as ordinary register
 exchanges, so it can validate the complete
 userspace-to-kernel-to-userspace path.
 
-To create a replacement snapshot, ensure `/tmp/lucid_snapshot` does not exist
-and an X display is available, then run:
+To create a replacement snapshot, ensure `/tmp/lucid_snapshot` and
+`/tmp/lucid_snapshot.tar.gz` do not exist and an X display is available, then
+run:
 
 ```sh
 DISPLAY=:0 BUILD_ROOT=/tmp/lucid-syscall-benchmark-build ./create-snapshot.sh
 ```
 
-Copy `/tmp/lucid_snapshot` to `artifacts/snapshot` and the rebuilt ISO to
-`artifacts/lucid-syscall-benchmark.iso`, then regenerate the manifest:
+Copy `/tmp/lucid_snapshot.tar.gz` to `artifacts/snapshot.tar.gz` and the
+rebuilt ISO to `artifacts/lucid-syscall-benchmark.iso`, then regenerate the
+manifest:
 
 ```sh
 (cd artifacts && \
-  sha256sum lucid-syscall-benchmark.iso snapshot/* > SHA256SUMS)
+  sha256sum lucid-syscall-benchmark.iso snapshot.tar.gz > SHA256SUMS)
 ```
 
 ## Pinned inputs and limitations
@@ -82,7 +84,9 @@ Copy `/tmp/lucid_snapshot` to `artifacts/snapshot` and the rebuilt ISO to
 
 The build requires network access to download the pinned kernel archive.
 Snapshot creation requires Lucid's `gui-bochs` and an X display. The checked-in
-snapshot is tied to the Bochs patch level and configuration used to create it.
+archive is unpacked into a temporary runtime directory and its saved paths are
+rewritten by `run-benchmark.sh`. The snapshot remains tied to the Bochs patch
+level and machine configuration used to create it.
 The build script fixes the kernel banner's builder identity and timestamp so
 local usernames and hostnames are not embedded in the shipped guest.
 Raw guest instruction and decoder-cache counters remain future instrumentation;
