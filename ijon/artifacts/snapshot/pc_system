@@ -1,0 +1,172 @@
+pc_system = {
+  enable_a20 = true
+  a20_mask = 0xffffffffffffffff
+  currCountdown = 44621
+  currCountdownPeriod = 76645
+  ticksTotal = 22143150000
+  lastTimeUsec = 0
+  usecSinceLast = 0
+  HRQ = false
+  timer = {
+    0 = {
+      inUse = true
+      period = 4294967295
+      timeToFire = 25769803770
+      active = true
+      continuous = true
+      param = 0
+    }
+    1 = {
+      inUse = true
+      period = 95888
+      timeToFire = 22143230493
+      active = true
+      continuous = false
+      param = 0
+    }
+    2 = {
+      inUse = true
+      period = 1
+      timeToFire = 1
+      active = false
+      continuous = false
+      param = 0
+    }
+    3 = {
+      inUse = true
+      period = 749998500
+      timeToFire = 22499998500
+      active = true
+      continuous = false
+      param = 0
+    }
+    4 = {
+      inUse = true
+      period = 396750
+      timeToFire = 22143226645
+      active = true
+      continuous = false
+      param = 0
+    }
+    5 = {
+      inUse = true
+      period = 750000
+      timeToFire = 22143750000
+      active = true
+      continuous = true
+      param = 0
+    }
+    6 = {
+      inUse = true
+      period = 750000000
+      timeToFire = 750000000
+      active = false
+      continuous = true
+      param = 0
+    }
+    7 = {
+      inUse = true
+      period = 183000
+      timeToFire = 21750183000
+      active = false
+      continuous = false
+      param = 0
+    }
+    8 = {
+      inUse = true
+      period = 187500
+      timeToFire = 187500
+      active = false
+      continuous = false
+      param = 0
+    }
+    9 = {
+      inUse = true
+      period = 750000
+      timeToFire = 750000
+      active = false
+      continuous = false
+      param = 0
+    }
+    10 = {
+      inUse = true
+      period = 750
+      timeToFire = 750
+      active = false
+      continuous = false
+      param = 0
+    }
+    11 = {
+      inUse = true
+      period = 750
+      timeToFire = 750
+      active = false
+      continuous = false
+      param = 1
+    }
+    12 = {
+      inUse = true
+      period = 750
+      timeToFire = 750
+      active = false
+      continuous = false
+      param = 2
+    }
+    13 = {
+      inUse = true
+      period = 112500
+      timeToFire = 22143262500
+      active = true
+      continuous = true
+      param = 0
+    }
+    14 = {
+      inUse = true
+      period = 18000
+      timeToFire = 17359686462
+      active = false
+      continuous = false
+      param = 0
+    }
+    15 = {
+      inUse = true
+      period = 750000
+      timeToFire = 750000
+      active = false
+      continuous = false
+      param = 0
+    }
+    16 = {
+      inUse = true
+      period = 750000
+      timeToFire = 750000
+      active = false
+      continuous = false
+      param = 1
+    }
+    17 = {
+      inUse = true
+      period = 780750
+      timeToFire = 22143960205
+      active = true
+      continuous = false
+      param = 0
+    }
+    18 = {
+      inUse = true
+      period = 780750
+      timeToFire = 22143748203
+      active = true
+      continuous = false
+      param = 0
+    }
+    19 = {
+      inUse = true
+      period = 1
+      timeToFire = 1
+      active = false
+      continuous = false
+      param = 0
+    }
+  }
+}

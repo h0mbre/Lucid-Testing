@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+LUCID_ROOT=${LUCID_ROOT:-"${HERE}/../../Lucid"}
+LUCID_ROOT=$(cd -- "${LUCID_ROOT}" 2>/dev/null && pwd) || {
+	echo "Lucid checkout not found; set LUCID_ROOT to its path" >&2
+	exit 1
+}
+BUILD_ROOT=${BUILD_ROOT:-/tmp/lucid-ijon-build}
+SNAPSHOT_DIR=/tmp/lucid_snapshot
+GUI_CONFIG="${BUILD_ROOT}/bochsrc_gui.txt"
+
+[[ -n "${DISPLAY:-}" ]] || {
+	echo "DISPLAY is not set; the snapshot Bochs build requires an X display" >&2
+	exit 1
+}
+[[ -x "${LUCID_ROOT}/bins/gui-bochs" ]] || {
+	echo "missing ${LUCID_ROOT}/bins/gui-bochs; build Lucid first" >&2
+	exit 1
+}
+[[ -f "${BUILD_ROOT}/lucid-ijon.iso" ]] || {
+	echo "missing ${BUILD_ROOT}/lucid-ijon.iso; run build.sh first" >&2
+	exit 1
+}
+[[ ! -e "${SNAPSHOT_DIR}" ]] || {
+	echo "${SNAPSHOT_DIR} already exists; move or remove it first" >&2
+	exit 1
+}
+
+sed -e "s|@LUCID_ROOT@|${LUCID_ROOT}|g" \
+	-e "s|@ASSET_DIR@|${BUILD_ROOT}|g" \
+	"${HERE}/bochsrc_gui.txt.in" > "${GUI_CONFIG}"
+
+"${LUCID_ROOT}/bins/gui-bochs" -q -f "${GUI_CONFIG}"
+[[ -f "${SNAPSHOT_DIR}/config" ]] || {
+	echo "GUI Bochs exited without creating ${SNAPSHOT_DIR}" >&2
+	exit 1
+}
+
+sed -i 's/^display_library: sdl2/# display_library: sdl2/' \
+	"${SNAPSHOT_DIR}/config"
+
+echo "Snapshot created at ${SNAPSHOT_DIR}"

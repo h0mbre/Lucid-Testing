@@ -1,0 +1,196 @@
+diff --git a/arch/x86/entry/syscalls/syscall_64.tbl b/arch/x86/entry/syscalls/syscall_64.tbl
+index 7093ee21c0d1..74eb280d7c66 100644
+--- a/arch/x86/entry/syscalls/syscall_64.tbl
++++ b/arch/x86/entry/syscalls/syscall_64.tbl
+@@ -386,6 +386,7 @@
+ 460	common	lsm_set_self_attr	sys_lsm_set_self_attr
+ 461	common	lsm_list_modules	sys_lsm_list_modules
+ 462 	common  mseal			sys_mseal
++470	common	lucid_ijon		sys_lucid_ijon
+ 
+ #
+ # Due to a historical design error, certain syscalls are numbered differently
+diff --git a/include/linux/syscalls.h b/include/linux/syscalls.h
+index 5758104921e6..523ed2a5565c 100644
+--- a/include/linux/syscalls.h
++++ b/include/linux/syscalls.h
+@@ -1187,12 +1187,14 @@ asmlinkage long sys_ipc(unsigned int call, int first, unsigned long second,
+ /* obsolete */
+ asmlinkage long sys_mmap_pgoff(unsigned long addr, unsigned long len,
+ 			unsigned long prot, unsigned long flags,
+ 			unsigned long fd, unsigned long pgoff);
+ asmlinkage long sys_old_mmap(struct mmap_arg_struct __user *arg);
+ 
++asmlinkage long sys_lucid_ijon(const void __user *data, size_t data_len);
++
+ 
+ /*
+  * Not a real system call, but a placeholder for syscalls which are
+  * not implemented -- see kernel/sys_ni.c
+  */
+ asmlinkage long sys_ni_syscall(void);
+diff --git a/kernel/Makefile b/kernel/Makefile
+index 87866b037f78..df4b8244d669 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -10,6 +10,7 @@ obj-y     = fork.o exec_domain.o panic.o \
+ 	    extable.o params.o \
+ 	    kthread.o sys_ni.o nsproxy.o \
+ 	    notifier.o ksysfs.o cred.o reboot.o \
++	    lucid_ijon.o \
+ 	    async.o range.o smpboot.o ucount.o regset.o ksyms_common.o
+ 
+ obj-$(CONFIG_USERMODE_DRIVER) += usermode_driver.o
+diff --git a/kernel/lucid_ijon.c b/kernel/lucid_ijon.c
+new file mode 100644
+index 000000000000..c43582376f4b
+--- /dev/null
++++ b/kernel/lucid_ijon.c
+@@ -0,0 +1,147 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Minimal deterministic target covering every Lucid IJON feedback primitive.
++ */
++
++#include <linux/compiler.h>
++#include <linux/errno.h>
++#include <linux/string.h>
++#include <linux/syscalls.h>
++#include <linux/types.h>
++#include <linux/uaccess.h>
++
++#define LUCID_INPUT_SIZE 96
++
++struct lucid_fuzz_input {
++	u8 signature[16];
++	u64 input_len;
++	u8 input[LUCID_INPUT_SIZE];
++};
++
++/*
++ * Lucid locates this structure through its unique 128-bit signature.  Build
++ * that signature at runtime so a second literal copy does not survive in the
++ * loaded kernel image.
++ */
++static struct lucid_fuzz_input fuzz_input;
++static bool initialized;
++
++/*
++ * R8 carries a target-defined tag and R9 carries its generic value.  These
++ * same-register XCHGs remain ordinary NOPs outside patched Bochs.
++ */
++#define LUCID_IJON_HELPER(name, opcode)					\
++static noinline void name(u64 tag, u64 value)				\
++{									\
++	register u64 ijon_tag asm("r8") = tag;				\
++	register u64 ijon_value asm("r9") = value;			\
++									\
++	asm volatile(".byte " opcode					\
++		     : "+r" (ijon_tag), "+r" (ijon_value)		\
++		     :							\
++		     : "memory");					\
++}
++
++LUCID_IJON_HELPER(lucid_ijon_set, "0x66, 0x87, 0xc0")
++LUCID_IJON_HELPER(lucid_ijon_max, "0x66, 0x87, 0xc9")
++LUCID_IJON_HELPER(lucid_ijon_inc, "0x66, 0x87, 0xed")
++LUCID_IJON_HELPER(lucid_ijon_state, "0x66, 0x87, 0xf6")
++LUCID_IJON_HELPER(lucid_ijon_event, "0x66, 0x87, 0xff")
++
++/*
++ * Return one when a byte matches without emitting a comparison instruction or
++ * an input-dependent branch.  Keeping this helper out of line also prevents
++ * the compiler from converting the prefix calculation into short-circuiting
++ * control flow that ordinary edge coverage or Redqueen could retain.
++ */
++static noinline u64 lucid_byte_equal(u8 left, u8 right)
++{
++	u16 difference = (u16)(left ^ right);
++
++	return ((difference - 1) >> 8) & 1;
++}
++
++static noinline void lucid_ijon_target(void)
++{
++	const u8 *input = fuzz_input.input;
++	u64 alive = 1;
++	u64 set_progress;
++	u64 max_progress;
++	u64 inc_progress;
++	u64 state_progress;
++	u64 event_progress;
++	u64 inc_tag;
++
++	if (fuzz_input.input_len < LUCID_INPUT_SIZE)
++		return;
++
++	/*
++	 * Every gate is evaluated on every run, but progress remains zero after the
++	 * first failure.  Consequently all non-crashing inputs execute identical
++	 * control flow and only IJON can retain the five useful intermediate
++	 * prefixes.
++	 */
++	alive &= lucid_byte_equal(input[0], 0x13);
++	set_progress = alive;
++	alive &= lucid_byte_equal(input[4], 0x37);
++	max_progress = alive;
++	alive &= lucid_byte_equal(input[8], 0xc0);
++	inc_progress = alive;
++	alive &= lucid_byte_equal(input[12], 0xde);
++	state_progress = alive;
++	alive &= lucid_byte_equal(input[16], 0x42);
++	event_progress = alive;
++
++	lucid_ijon_set(0x100, set_progress);
++	lucid_ijon_max(0x200, max_progress);
++
++	/*
++	 * INC derives novelty from the number of reports made at one tag.  Make
++	 * exactly one report on every run and select its tag arithmetically, so the
++	 * successful prefix changes IJON state without changing executed edges.
++	 */
++	inc_tag = 0x300 + (inc_progress ^ 1);
++	lucid_ijon_inc(inc_tag, 0);
++
++	lucid_ijon_state(0x400, state_progress);
++	lucid_ijon_event(0x500, event_progress);
++
++	if (!event_progress)
++		return;
++
++	pr_emerg("LUCID_IJON_CRASH: all IJON roadblocks passed\n");
++
++	/* Patched Bochs treats xchg sp, sp as the fuzzing crash instruction. */
++	asm volatile("xchgw %sp, %sp");
++}
++
++SYSCALL_DEFINE2(lucid_ijon, const void __user *, data, size_t, data_len)
++{
++	long result = 0;
++
++	/*
++	 * Everything before the snapshot is one-time setup.  The input buffer and
++	 * its length are subsequently overwritten directly by Lucid.
++	 */
++	if (!initialized) {
++		u64 signature[2];
++
++		signature[0] = 0x4a492d444943552cULL ^ LUCID_INPUT_SIZE;
++		signature[1] = 0x31545345542d4e2fULL ^ LUCID_INPUT_SIZE;
++		memcpy(fuzz_input.signature, signature, sizeof(signature));
++		fuzz_input.input_len = min_t(size_t, data_len, LUCID_INPUT_SIZE);
++		if (copy_from_user(fuzz_input.input, data, fuzz_input.input_len))
++			return -EFAULT;
++		initialized = true;
++	}
++
++	/* The harness has exactly one snapshot point. */
++	asm volatile("xchgw %dx, %dx");
++
++	lucid_ijon_target();
++
++	/* Every non-crashing path converges on exactly one reset point. */
++	asm volatile("xchgw %bx, %bx");
++
++	return result;
++}

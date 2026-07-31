@@ -1,5 +1,12 @@
 # Lucid-Testing
 
+The [`ijon/`](ijon/) regression exercises Lucid's generic SET, MAX, INC,
+STATE, and EVENT semantic-feedback primitives with a minimal Linux kernel
+snapshot. Its five branchless prefix gates deliberately provide no useful edge
+or Redqueen feedback, so only successive IJON discoveries can retain the
+partial inputs needed to reach the crash. Run `ijon/run-regression.sh` after
+building the matching Lucid binaries.
+
 This repository contains a deliberately tiny, deterministic full-system target
 for regression-testing [Lucid](https://github.com/h0mbre/Lucid). The shipped
 snapshot boots Linux 6.12.96, invokes custom syscall 470 once, and stops
