@@ -3,14 +3,14 @@ plugin_ctrl: unmapped=true, biosdev=true, speaker=true, extfpuirq=true, parallel
 config_interface: textconfig
 # display_library: sdl2
 memory: guest=64, host=64, block_size=128
-romimage: file="/home/john/Lucid/bins/BIOS-bochs-latest", address=0x00000000, options=none, flash_data=none
-vgaromimage: file="/home/john/Lucid/bins/VGABIOS-lgpl-latest"
+romimage: file="@LUCID_ROOT@/bins/BIOS-bochs-latest", address=0x00000000, options=none, flash_data=none
+vgaromimage: file="@LUCID_ROOT@/bins/VGABIOS-lgpl-latest"
 boot: cdrom
 floppy_bootsig_check: disabled=0
 floppya: type=1_44
 # no floppyb
 ata0: enabled=true, ioaddr1=0x1f0, ioaddr2=0x3f0, irq=14
-ata0-master: type=cdrom, path="/tmp/lucid-ijon-build/lucid-ijon.iso", status=inserted, model="Generic 1234", biosdetect=auto
+ata0-master: type=cdrom, path="@ASSET_DIR@/lucid-ijon.iso", status=inserted, model="Generic 1234", biosdetect=auto
 ata0-slave: type=none
 ata1: enabled=true, ioaddr1=0x170, ioaddr2=0x370, irq=15
 ata1-master: type=none
@@ -33,7 +33,7 @@ port_e9_hack: enabled=false, all_rings=false
 private_colormap: enabled=0
 clock: sync=realtime, time0=local, rtc_sync=0
 # no cmosimage
-log: /tmp/lucid-ijon-build/bochs-gui.log
+log: @RUNTIME_DIR@/bochs-fuzz.log
 logprefix: %t%e%d
 debug: action=ignore
 info: action=report
