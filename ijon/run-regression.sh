@@ -108,11 +108,10 @@ stop_lucid
 LUCID_PID=
 
 grep -F "Saved crash input" "${LOG}" >/dev/null
-grep -F "IJON discovered SET, MAX, INC, STATE, EVENT feedback" "${LOG}" >/dev/null
-grep -F "IJON discovered SET feedback" "${LOG}" >/dev/null
-grep -F "IJON discovered MAX feedback" "${LOG}" >/dev/null
-grep -F "IJON discovered INC feedback" "${LOG}" >/dev/null
-grep -F "IJON discovered STATE feedback" "${LOG}" >/dev/null
+grep -F "discovered IJON feedback: SET" "${LOG}" >/dev/null
+grep -F "discovered IJON feedback: MAX" "${LOG}" >/dev/null
+grep -F "discovered IJON feedback: INC" "${LOG}" >/dev/null
+grep -F "discovered IJON feedback: STATE" "${LOG}" >/dev/null
 [[ $(stat -c %s "${crash}") -eq 96 ]]
 
 # Verify both the exact solution and the ordered IJON-only progression that
@@ -134,7 +133,7 @@ if any(data[offset] != value for offset, value in expected.items()):
     raise SystemExit("crash input does not contain every expected roadblock value")
 
 log = pathlib.Path(sys.argv[2]).read_text()
-discoveries = re.findall(r"IJON discovered (SET|MAX|INC|STATE|EVENT) feedback", log)
+discoveries = re.findall(r"discovered IJON feedback: (SET|MAX|INC|STATE|EVENT)", log)
 
 # The dry-run seed initializes every primitive at its zero/dummy state.  The
 # useful non-crashing inputs must then advance one primitive at a time in
@@ -154,4 +153,4 @@ echo "PASS: IJON retained all five prefixes and Lucid reached the crash."
 echo "Crash input: ${crash}"
 echo "Lucid log: ${LOG}"
 echo
-grep -E 'IJON discovered|Redqueen increased edge count|Saved crash input' "${LOG}"
+grep -E 'discovered IJON feedback|Redqueen increased edge count|Saved crash input' "${LOG}"

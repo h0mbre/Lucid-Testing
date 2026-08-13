@@ -79,6 +79,7 @@ setsid "${LUCID_ROOT}/bins/lucid-fuzz" \
 	--icount-timeout 50 \
 	--mutator toy \
 	--mutator-seed 4919 \
+	--redqueen \
 	--bochs-image "${LUCID_ROOT}/bins/lucid-bochs" \
 	--bochs-config "${RUNTIME}/bochsrc.txt" \
 	--bochs-snapshot-dir "${RUNTIME_SNAPSHOT}" \
